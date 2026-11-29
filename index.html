@@ -7185,7 +7185,7 @@ window.reviewScore = function(){
 function pickVoice(alt){
   const en = (voices||[]).filter(v=>v.lang && v.lang.toLowerCase().startsWith('en'));
   if(!en.length) return null;
-  return alt ? (en[1] || en[0]) : (en.find(v=>/google|natural|premium/i.test(v.name)) || en[0]);
+  return alt ? (en[1] || en[0]) : (en.find(v=>v.localService&&/en-US/i.test(v.lang)) || en.find(v=>v.localService) || en[0]);
 }
 function speakCb(text, cb, o){
   o = o || {};
@@ -8574,7 +8574,7 @@ window.__micCheck2=function(text,onDone){
  o.innerHTML='<div class="mic-box"><div class="mic-t en"></div><div class="mic-s" id="micS"></div><div id="micPb"></div><div class="btn-row" style="justify-content:center"><button class="btn" id="micSay">🔊 اسمعها</button><button class="btn primary" id="micGo">🎤 ابدأ</button><button class="btn" id="micSelf" style="display:none">✅ نطقتها صح</button><button class="btn" id="micX">إغلاق</button></div></div>';
  o.querySelector('.mic-t').textContent=text;document.body.appendChild(o);
  const S_=o.querySelector('#micS'),selfB=o.querySelector('#micSelf'),goB=o.querySelector('#micGo'),pb=o.querySelector('#micPb');
- let passed=false,rec=null,mr=null,stream=null,got=false,recording=false;
+ let passed=false,rec=null,mr=null,stream=null,got=false,recording=false,retried=false;
  const stopS=()=>{try{stream&&stream.getTracks().forEach(t=>t.stop())}catch(e){}stream=null};
  const close=()=>{try{rec&&rec.abort()}catch(e){}try{mr&&mr.state!=='inactive'&&mr.stop()}catch(e){}stopS();o.remove();onDone&&onDone(passed)};
  const hint=()=>{const u=navigator.userAgent;if(/FBAN|FBAV|Instagram|Telegram|Line\/|; wv\)|Snapchat/i.test(u))return'<br><small>ده متصفح داخل تطبيق. افتح الرابط من Chrome مباشرة.</small>';if(location.protocol==='file:')return'<br><small>الملف مفتوح من الجهاز مباشرة، والمتصفح غالبًا بيمنع الميكروفون. ارفعه على موقع https (GitHub Pages أو Netlify) وافتحه من الرابط.</small>';if(/iPhone|iPad/.test(u))return'<br><small>على الآيفون التعرف على الصوت محدود، فاستخدم التسجيل والمقارنة.</small>';return''};
@@ -8584,10 +8584,10 @@ window.__micCheck2=function(text,onDone){
  const errMsg=n=>n==='NotAllowedError'||n==='SecurityError'?'⛔ الميكروفون محظور. اضغط 🔒 جنب الرابط ← الأذونات ← الميكروفون ← سماح، وجرّب تاني.':n==='NotFoundError'?'🎙️ مفيش ميكروفون متصل بالجهاز.':n==='NotReadableError'?'🎙️ تطبيق تاني بيستخدم الميكروفون. اقفله وجرّب تاني.':'⚠️ تعذر تشغيل الميكروفون ('+(n||'?')+').';
  function startSR(){
   if(rec){rec.onresult=rec.onerror=rec.onend=null;try{rec.abort()}catch(e){}}got=false;rec=new SR();rec.lang='en-US';rec.interimResults=false;rec.maxAlternatives=3;
-  S_.className='mic-s';S_.textContent='🎤 جارٍ الاستماع... انطق الآن';
+  S_.className='mic-s';S_.textContent='⏳ جارٍ التجهيز... استنى لحظة';rec.onaudiostart=()=>{S_.textContent='🎤 اتكلم دلوقتي'};
   rec.onresult=ev=>{got=true;const a=[];for(let i=0;i<ev.results[0].length;i++)a.push(ev.results[0][i].transcript);const best=Math.max(...a.map(x=>window.__sim(x,text)));
    if(best>=80){done();S_.innerHTML='✅ نطقك صحيح ('+best+'%)'}else{S_.className='mic-s bad';S_.textContent='🔁 سمعتك: '+(a[0]||'—')+' ('+best+'%) — جرّب تاني';selfB.style.display=''}};
-  rec.onerror=ev=>{if(ev.error==='aborted')return;got=true;fail(ev.error==='no-speech'?'🤫 ما سمعتش صوت. قرّب من الميكروفون.':ev.error==='network'?'🌐 التعرف على الصوت محتاج إنترنت.':ev.error==='not-allowed'||ev.error==='service-not-allowed'?errMsg('NotAllowedError'):'⚠️ تعذر التعرف على الصوت ('+ev.error+').')};
+  rec.onerror=ev=>{if(ev.error==='aborted')return;if(ev.error==='no-speech'&&!retried){retried=true;return startSR()}got=true;fail(ev.error==='no-speech'?'🤫 ما سمعتش صوت. قرّب من الميكروفون.':ev.error==='network'?'🌐 التعرف على الصوت محتاج إنترنت.':ev.error==='not-allowed'||ev.error==='service-not-allowed'?errMsg('NotAllowedError'):'⚠️ تعذر التعرف على الصوت ('+ev.error+').')};
   rec.onend=()=>{if(!got&&!passed){got=true;fail('🤫 ما اتسجلش صوت. جرّب تاني.')}};
   try{rec.start()}catch(e){fail('⚠️ '+e.message)}
  }
@@ -8598,6 +8598,7 @@ window.__micCheck2=function(text,onDone){
   recording=true;goB.textContent='⏹ إيقاف التسجيل';S_.className='mic-s';S_.textContent='🔴 بيسجّل... انطق ثم اضغط إيقاف';mr.start();
  }
  async function go(){
+  retried=false;if(SR){try{speechSynthesis.cancel()}catch(e){}return startSR()}
   if(!md||!md.getUserMedia){if(!SR)return fail('⚠️ المتصفح ده مش بيدعم الميكروفون. جرّب Chrome.');return startSR()}
   if(!recording){S_.className='mic-s';S_.textContent='⏳ بنطلب إذن الميكروفون...';
    try{stopS();stream=await md.getUserMedia({audio:true})}catch(e){return fail(errMsg(e&&e.name))}}
@@ -8605,6 +8606,17 @@ window.__micCheck2=function(text,onDone){
  }
  goB.onclick=go;go();
 };
+
+window.speak=function(text,slow){
+ if(!('speechSynthesis' in window))return;const ss=speechSynthesis;
+ const go=tries=>{try{ss.cancel();setTimeout(()=>{
+  const u=new SpeechSynthesisUtterance(text);u.lang='en-US';u.rate=slow?.65:.92;
+  const vs=ss.getVoices().filter(v=>/^en/i.test(v.lang));
+  const v=tries===0?(vs.find(x=>x.localService&&/en-US/i.test(x.lang))||vs.find(x=>x.localService)||vs[0]):tries===1?(vs.find(x=>!x.localService)||vs[0]):null;
+  if(v)u.voice=v;
+  u.onerror=e=>{if(tries<2&&e.error!=='canceled'&&e.error!=='interrupted')go(tries+1)};
+  ss.resume();ss.speak(u)},70)}catch(e){}};
+ go(0)};
 </script>
 
 </body>
