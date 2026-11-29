@@ -8583,11 +8583,11 @@ window.__micCheck2=function(text,onDone){
  o.querySelector('#micX').onclick=close;o.querySelector('#micSay').onclick=()=>speak(text,false);selfB.onclick=done;
  const errMsg=n=>n==='NotAllowedError'||n==='SecurityError'?'⛔ الميكروفون محظور. اضغط 🔒 جنب الرابط ← الأذونات ← الميكروفون ← سماح، وجرّب تاني.':n==='NotFoundError'?'🎙️ مفيش ميكروفون متصل بالجهاز.':n==='NotReadableError'?'🎙️ تطبيق تاني بيستخدم الميكروفون. اقفله وجرّب تاني.':'⚠️ تعذر تشغيل الميكروفون ('+(n||'?')+').';
  function startSR(){
-  try{rec&&rec.abort()}catch(e){}got=false;rec=new SR();rec.lang='en-US';rec.interimResults=false;rec.maxAlternatives=3;
+  if(rec){rec.onresult=rec.onerror=rec.onend=null;try{rec.abort()}catch(e){}}got=false;rec=new SR();rec.lang='en-US';rec.interimResults=false;rec.maxAlternatives=3;
   S_.className='mic-s';S_.textContent='🎤 جارٍ الاستماع... انطق الآن';
   rec.onresult=ev=>{got=true;const a=[];for(let i=0;i<ev.results[0].length;i++)a.push(ev.results[0][i].transcript);const best=Math.max(...a.map(x=>window.__sim(x,text)));
    if(best>=80){done();S_.innerHTML='✅ نطقك صحيح ('+best+'%)'}else{S_.className='mic-s bad';S_.textContent='🔁 سمعتك: '+(a[0]||'—')+' ('+best+'%) — جرّب تاني';selfB.style.display=''}};
-  rec.onerror=ev=>{got=true;fail(ev.error==='no-speech'?'🤫 ما سمعتش صوت. قرّب من الميكروفون.':ev.error==='network'?'🌐 التعرف على الصوت محتاج إنترنت.':ev.error==='not-allowed'||ev.error==='service-not-allowed'?errMsg('NotAllowedError'):'⚠️ تعذر التعرف على الصوت ('+ev.error+').')};
+  rec.onerror=ev=>{if(ev.error==='aborted')return;got=true;fail(ev.error==='no-speech'?'🤫 ما سمعتش صوت. قرّب من الميكروفون.':ev.error==='network'?'🌐 التعرف على الصوت محتاج إنترنت.':ev.error==='not-allowed'||ev.error==='service-not-allowed'?errMsg('NotAllowedError'):'⚠️ تعذر التعرف على الصوت ('+ev.error+').')};
   rec.onend=()=>{if(!got&&!passed){got=true;fail('🤫 ما اتسجلش صوت. جرّب تاني.')}};
   try{rec.start()}catch(e){fail('⚠️ '+e.message)}
  }
